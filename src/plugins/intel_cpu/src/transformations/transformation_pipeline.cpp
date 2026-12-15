@@ -159,6 +159,7 @@
 // CPU specific transformations
 #include "transformations/cpu_opset/common/pass/clamp_bf16_scalar_constants.hpp"
 #include "transformations/cpu_opset/common/pass/disable_bf16_comp_cumsum_sin_gen.hpp"
+#include "transformations/cpu_opset/common/pass/disable_bf16_comp_lstm_sequence.hpp"
 #include "transformations/cpu_opset/common/pass/disable_bf16_comp_sin_cos_embedding.hpp"
 #include "transformations/cpu_opset/common/pass/insert_convert_after_extension.hpp"
 #include "transformations/cpu_opset/common/pass/ngram_fusion.hpp"
@@ -474,6 +475,13 @@ void Transformations::CpuSpecificOpSet() {
 
 void Transformations::PreLpt(const std::vector<ov::element::Type>& defaultPrecisions) {
     CPU_DEBUG_CAP_TRANSFORMATION_SCOPE(this, PreLpt);
+
+    if (config.inferencePrecision == ov::element::bf16) {
+        ov::pass::Manager bf16_markup_manager("CPU:BF16Markup");
+        bf16_markup_manager.set_per_pass_validation(false);
+        CPU_REGISTER_PASS_COMMON(bf16_markup_manager, ov::intel_cpu::DisableBF16CompLSTMSequence);
+        bf16_markup_manager.run_passes(model);
+    }
 
     // Decompression handling related transformations must be run separately from common preLPT pipeline
     // since there is used the same transformations as in LPT related transformations, but with the specific settings.
